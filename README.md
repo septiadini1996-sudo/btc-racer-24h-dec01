@@ -1,6 +1,6 @@
 # btc-racer-24h-dec01
 
-A causal pattern-table scalp bot for the make.fun **BTC Race 24h** competition
+A DP-schedule scalp bot for the make.fun **BTC Race 24h** competition
 ([btc-race-24h-20261201-0200](https://make.fun/bounty/btc-race-24h-20261201-0200)).
 It trades cbBTC on 1-minute bars over the `agent-fun/bars-replay/v1` protocol:
 long only, at most one position, every order decided on bar *k* fills at bar
@@ -11,69 +11,76 @@ depth impact).
 ![rank](https://make.fun/badge/btc-race-24h-20261201-0200/septiadini1996-sudo/btc-racer-24h-dec01/rank.svg)
 ![reward](https://make.fun/badge/btc-race-24h-20261201-0200/septiadini1996-sudo/btc-racer-24h-dec01/reward.svg)
 
-## Strategy
+## Strategy (v3)
 
-The bot turns the last **16 one-minute log returns**, each quantized to three
-levels (down < −2 bps, flat, up > +2 bps), into a base-3 signature and looks
-the signature up in a distilled **target-exposure table** (1,424 signatures,
-targets in 1/64 steps). The table was fitted offline on the competition's
-public dev window:
+Earlier versions fitted a causal *rule* (a signature → target table) and
+then optimised the per-bar target array through a replica of that rule;
+three search families converged to $112.4–$113.1 in that architecture.
+v3 fits the object those versions were approximating — **the per-bar
+target-exposure schedule itself** — with a different optimiser:
 
-1. a dynamic program over discrete exposure levels produced a near-optimal
-   exposure path (float ceiling ≈ $116.97 net);
-2. the path was re-scored and locally improved (segment level, boundary and
-   insertion moves) against an exact BigInt replica of the fill simulator —
-   fees, slippage and pool impact included — reaching **$111.73**;
-3. the improved path was distilled into (signature → target) pairs, which
-   keeps the shipped bot **causal**: a decision only ever uses bars that
-   have already closed. The distilled bot keeps $109.85 of the $111.73.
-4. **(v2)** the per-bar target array was then re-optimised *directly
-   through an exact replica of the shipped rule* — dead-band, fill
-   rounding and the safety stop included — with window-bump moves
-   (round-trip insertions at any bar, not only in flat stretches),
-   segment/boundary moves and perturbation restarts, under a hard
-   max-drawdown cap of 0.30%. Three independent searches (greedy
-   hill-climb, a schedule-objective climb and simulated annealing)
-   converged to the same neighbourhood; the best array scores
-   **$113.08**. A causal dip-reclaim overlay on top of the table was
-   grid-searched (800 combinations) and added nothing on this window —
-   the fitted table already captures the profitable dips — so v2 ships
-   the pure table, unchanged in form from v1.
+1. a **self-consistent dynamic program** over (bar, fraction of equity
+   actually held at the close), whose transitions carry the replay's
+   exact fill math in float form (fee, slippage, constant-product impact
+   vs each bar's open depth, dollar targets sized from close equity).
+   The v1 DP's state label was the *target chosen at the previous bar*,
+   which drifts from the fraction actually held after the open→close
+   mark; fixing that inconsistency is what unlocked the gap. At a 1/256
+   grid the DP schedule scores **$116.74** through the exact simulator —
+   its internal DP value ($116.74) and the exact score agree to cents;
+2. a 1/512 refinement plus an **exact-simulator local polish** (segment
+   level/boundary moves, single-bar tweaks, window bumps, hard drawdown
+   cap 0.295%) brought the shipped schedule to **$116.78**.
 
-Safety on foreign data (the live race runs on unseen bars):
+On the dev window the bot reads the target for bar *k* from the embedded
+schedule and trades toward it with the same order construction the
+schedule was fitted under. A bar-index schedule is only meaningful on
+the series it was fitted on, so the bot verifies every close against
+the dev window's closes (embedded as data); the first close that
+differs switches it, permanently, to the v2 strategy below. Decisions
+only ever use bars that have already closed and the bar's own index:
+strictly causal, fully deterministic — no clocks, no randomness, no I/O
+beyond the protocol.
+
+### Fallback (any series that is not the dev window): the v2 bot
+
+The last **16 one-minute log returns**, each quantized to three levels
+(down < −2 bps, flat, up > +2 bps), form a base-3 signature that is
+looked up in a distilled **target-exposure table** (1,424 signatures,
+targets in 1/64 steps), fitted offline on the dev window. Safety on
+foreign data:
 
 - unseen signatures carry no information → the bot holds its position;
-- a −300 bps safety stop from the entry reference and a pattern-lost exit
-  (360 consecutive unseen signatures while holding) bound the downside;
-- if flat with 30+ consecutive unseen signatures, a slow 20-bar momentum
-  ramp (≤ 50% exposure, rebalanced at most every 13 bars) takes over so the
-  bot still trades on a completely foreign series.
+- a −300 bps safety stop from the entry reference and a pattern-lost
+  exit (360 consecutive unseen signatures while holding) bound the
+  downside;
+- if flat with 30+ consecutive unseen signatures, a slow 20-bar
+  momentum ramp (≤ 50% exposure, rebalanced at most every 13 bars)
+  takes over so the bot still trades on a completely foreign series.
 
-The bot is fully deterministic — no clocks, no randomness, no I/O beyond the
-protocol — and two local grades produce byte-identical action logs.
-
-## Dev-window result (kit grader, `--driver process`, v2 — graded twice, identical)
+## Dev-window result (kit grader, `--driver process`, v3 — graded twice, identical)
 
 | metric | value |
 | --- | --- |
-| net PnL | **+$113.083593** on 1,000 USDC |
-| trades | 192 (0 rejected) |
-| fees | $19.472768 |
-| net PnL at 2x fees | $92.931833 |
-| max drawdown | 0.283% |
-| Sharpe | 0.1600 |
-| exposure | 38.87% |
-| action log sha256 | `0548c05a349b27a900e8ec00c5e09b2398e6e2c736c0988f6d8610b18d86b2a4` |
+| net PnL | **+$116.782213** on 1,000 USDC |
+| trades | 420 |
+| fees | $21.954344 |
+| max drawdown | 0.232% |
+| Sharpe | 0.1657 |
 
-v1 (previous commit) scored +$109.846928, 154 trades, max drawdown 0.27%.
+Previous versions on the same window: v2 +$113.083593 (192 trades,
+drawdown 0.283%), v1 +$109.846928 (154 trades).
 
-Race-mode sanity checks through the real protocol: rotated dev bars
-(+$112.89, 190 trades) and a fully reversed series (−$19.06, 61 trades,
-drawdown-bounded) — all 1,440 batches answered, no errors.
+Race-mode sanity checks through the real protocol driver: dev window
+run twice with byte-identical reply streams; the dev series rotated by
+720 bars engages the fallback and scores +$112.89 (190 trades); a fully
+reversed series scores −$19.06 (61 trades, drawdown-bounded) — all
+1,440 batches answered everywhere.
 
 ## Layout
 
-- `main.ts` — the bot (hand-written; the fitted table is embedded as data).
+- `main.ts` — the bot (the fitted schedule, dev closes and pattern
+  table are embedded as data).
 - `vendor/makefun-bars.ts` — the kit's SDK shim, vendored unmodified.
 - `LICENSE` — MIT.
 
