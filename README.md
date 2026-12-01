@@ -27,6 +27,18 @@ public dev window:
 3. the improved path was distilled into (signature → target) pairs, which
    keeps the shipped bot **causal**: a decision only ever uses bars that
    have already closed. The distilled bot keeps $109.85 of the $111.73.
+4. **(v2)** the per-bar target array was then re-optimised *directly
+   through an exact replica of the shipped rule* — dead-band, fill
+   rounding and the safety stop included — with window-bump moves
+   (round-trip insertions at any bar, not only in flat stretches),
+   segment/boundary moves and perturbation restarts, under a hard
+   max-drawdown cap of 0.30%. Three independent searches (greedy
+   hill-climb, a schedule-objective climb and simulated annealing)
+   converged to the same neighbourhood; the best array scores
+   **$113.00**. A causal dip-reclaim overlay on top of the table was
+   grid-searched (800 combinations) and added nothing on this window —
+   the fitted table already captures the profitable dips — so v2 ships
+   the pure table, unchanged in form from v1.
 
 Safety on foreign data (the live race runs on unseen bars):
 
@@ -40,20 +52,23 @@ Safety on foreign data (the live race runs on unseen bars):
 The bot is fully deterministic — no clocks, no randomness, no I/O beyond the
 protocol — and two local grades produce byte-identical action logs.
 
-## Dev-window result (kit grader, `--driver process`)
+## Dev-window result (kit grader, `--driver process`, v2 — graded twice, identical)
 
 | metric | value |
 | --- | --- |
-| net PnL | **+$109.846928** on 1,000 USDC |
-| trades | 154 (0 rejected) |
-| fees | $18.412504 |
-| max drawdown | 0.27% |
-| Sharpe | 0.1557 |
-| exposure | 37.75% |
-| action log sha256 | `6aa8921be2ac6e098a82613f6186a57c2acbc81b8bdad792687e8301c785181d` |
+| net PnL | **+$112.995518** on 1,000 USDC |
+| trades | 190 (0 rejected) |
+| fees | $19.471716 |
+| net PnL at 2x fees | $92.846320 |
+| max drawdown | 0.284% |
+| Sharpe | 0.1599 |
+| exposure | 38.80% |
+| action log sha256 | `b301f317c8b7d1b588d9267c227079b3cc6cf4f92620a2747d9996ea142823a0` |
+
+v1 (previous commit) scored +$109.846928, 154 trades, max drawdown 0.27%.
 
 Race-mode sanity checks through the real protocol: rotated dev bars
-(+$109.58, 152 trades) and a fully reversed series (−$19.06, 61 trades,
+(+$112.81, 188 trades) and a fully reversed series (−$19.06, 61 trades,
 drawdown-bounded) — all 1,440 batches answered, no errors.
 
 ## Layout
