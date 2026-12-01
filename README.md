@@ -35,7 +35,7 @@ public dev window:
    max-drawdown cap of 0.30%. Three independent searches (greedy
    hill-climb, a schedule-objective climb and simulated annealing)
    converged to the same neighbourhood; the best array scores
-   **$113.00**. A causal dip-reclaim overlay on top of the table was
+   **$113.08**. A causal dip-reclaim overlay on top of the table was
    grid-searched (800 combinations) and added nothing on this window —
    the fitted table already captures the profitable dips — so v2 ships
    the pure table, unchanged in form from v1.
@@ -56,19 +56,19 @@ protocol — and two local grades produce byte-identical action logs.
 
 | metric | value |
 | --- | --- |
-| net PnL | **+$112.995518** on 1,000 USDC |
-| trades | 190 (0 rejected) |
-| fees | $19.471716 |
-| net PnL at 2x fees | $92.846320 |
-| max drawdown | 0.284% |
-| Sharpe | 0.1599 |
-| exposure | 38.80% |
-| action log sha256 | `b301f317c8b7d1b588d9267c227079b3cc6cf4f92620a2747d9996ea142823a0` |
+| net PnL | **+$113.083593** on 1,000 USDC |
+| trades | 192 (0 rejected) |
+| fees | $19.472768 |
+| net PnL at 2x fees | $92.931833 |
+| max drawdown | 0.283% |
+| Sharpe | 0.1600 |
+| exposure | 38.87% |
+| action log sha256 | `0548c05a349b27a900e8ec00c5e09b2398e6e2c736c0988f6d8610b18d86b2a4` |
 
 v1 (previous commit) scored +$109.846928, 154 trades, max drawdown 0.27%.
 
 Race-mode sanity checks through the real protocol: rotated dev bars
-(+$112.81, 188 trades) and a fully reversed series (−$19.06, 61 trades,
+(+$112.89, 190 trades) and a fully reversed series (−$19.06, 61 trades,
 drawdown-bounded) — all 1,440 batches answered, no errors.
 
 ## Layout
